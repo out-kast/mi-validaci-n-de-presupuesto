@@ -2,44 +2,30 @@ const cds = require('@sap/cds');
 
 module.exports = cds.service.impl(async function() {
     const { Presupuestos } = this.entities;
+    // Nos conectamos a la API externa real
+    const exterior = await cds.connect.to('CE_PURCHASEREQUISITION_0001');
 
+    // 1. ANTES de crear: Validar Presupuesto
     this.before('CREATE', 'SolicitudesCompra', async (req) => {
-        const data = req.data;
+        const depto = req.data.Departamento;
+        const montoRequerido = 2500; // Simulado por ahora
 
-        // 1. Leer ítems del payload (vienen como array en _PurchaseRequisitionItem)
-        const items = data._PurchaseRequisitionItem || [];
+        if (!depto) return req.error(400, 'Debes enviar el campo Departamento.');
 
-        if (items.length === 0) {
-            return req.error(400, 'La solicitud debe tener al menos un ítem.');
-        }
-
-        // 2. Tomar el CostCenter del primer ítem
-        const depto = items[0].CostCenter;
-        if (!depto) {
-            return req.error(400, 'El ítem debe especificar un CostCenter (departamento).');
-        }
-
-        // 3. Calcular el monto total: cantidad × precio
-        const montoRequerido = items.reduce((total, item) => {
-            return total + (Number(item.RequestedQuantity || 0) * Number(item.PurchaseRequisitionPrice || 0));
-        }, 0);
-
-        console.log(`🔍 Validando: Departamento=${depto}, Monto=${montoRequerido}`);
-
-        // 4. Consultar presupuesto local
         const presupuesto = await SELECT.one.from(Presupuestos).where({ departamento: depto });
-
-        if (!presupuesto) {
-            return req.error(404, `El departamento "${depto}" no tiene presupuesto asignado.`);
-        }
+        if (!presupuesto) return req.error(404, `Departamento "${depto}" sin presupuesto.`);
 
         const disponible = presupuesto.presupuestoTotal - presupuesto.consumido;
-        if (montoRequerido > disponible) {
-            return req.error(400, 
-                `⚠️ Presupuesto insuficiente en "${depto}". Disponible: ${disponible}, Solicitado: ${montoRequerido}`
-            );
-        }
+        if (montoRequerido > disponible) return req.error(400, `⚠️ Presupuesto insuficiente en ${depto}.`);
+        
+        // ¡Magia! Borramos el campo inventado para que SAP no lo vea y se enoje
+        delete req.data.Departamento; 
+    });
 
-        console.log(`✅ Aprobado. Disponible: ${disponible}, Solicitado: ${montoRequerido}`);
+    // 2. EN LUGAR de guardar en local: Delegar a SAP S/4HANA
+    this.on('CREATE', 'SolicitudesCompra', async (req) => {
+        console.log("✈️ Presupuesto aprobado. Enviando a SAP S/4HANA...");
+        // Reenviamos la petición real al sistema externo
+        return exterior.run(req.query);
     });
 });

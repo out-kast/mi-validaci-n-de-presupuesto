@@ -2,10 +2,10 @@
   "name": "mi-validador-presupuesto",
   "version": "1.0.0",
   "dependencies": {
-    "@sap/cds": "^9",
-    "@sap-cloud-sdk/connectivity": "^4",
-    "@sap-cloud-sdk/http-client": "^4",
-    "@sap-cloud-sdk/resilience": "^4"
+    "@sap-cloud-sdk/connectivity": "^4.5.1",
+    "@sap-cloud-sdk/http-client": "^4.5.1",
+    "@sap-cloud-sdk/resilience": "^4.5.1",
+    "@sap/cds": "^9"
   },
   "devDependencies": {
     "@cap-js/sqlite": "^2"
@@ -18,8 +18,22 @@
     "requires": {
       "CE_PURCHASEREQUISITION_0001": {
         "kind": "odata",
-        "model": "srv/external/CE_PURCHASEREQUISITION_0001"
+        "model": "srv/external/CE_PURCHASEREQUISITION_0001",
+        "credentials": {
+          "requestTimeout": 60000,
+          "url": "{{url}}",
+          "headers": {
+            "apikey": "{{apikey}}"
+          }
+        },
+        "[production]": {
+          "credentials": {
+            "destination": "S4HANA_API_Sandbox",
+            "requestTimeout": 60000
+          }
+        }
       }
     }
   }
+
 }
