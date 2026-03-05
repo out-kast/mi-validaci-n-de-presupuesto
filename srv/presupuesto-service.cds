@@ -15,7 +15,6 @@ service PresupuestoService {
 
 }
 
-
 annotate PresupuestoService.Presupuestos with @(
     UI.LineItem : [
         { $Type: 'UI.DataField', Value: departamento },
